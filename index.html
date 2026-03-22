@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Radar GPS Rodalies</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{--bg:#111;--bg2:#1c1c1c;--bg3:#272727;--text:#f0f0f0;--muted:#888;--border:#2e2e2e;--red:#e53935;--green:#43a047;--orange:#fb8c00;--blue:#1976d2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;height:100vh; display:flex; flex-direction:column; overflow:hidden;}
+#setup{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;padding:2rem}
+.sc{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2rem;width:100%;max-width:420px}
+.sl{width:52px;height:52px;background:var(--red);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:white;margin:0 auto 1.25rem}
+.st{font-size:20px;font-weight:600;text-align:center;margin-bottom:.4rem}
+.ss{font-size:13px;color:var(--muted);text-align:center;margin-bottom:1.75rem}
+.si{width:100%;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:monospace;margin-bottom:1rem}
+.si:focus{outline:none;border-color:var(--red)}
+.sb{width:100%;padding:11px;background:var(--red);border:none;border-radius:8px;color:white;font-size:15px;font-weight:600;cursor:pointer}
+.sb:hover{background:#c62828}
+#app{display:none; flex:1; display:flex; flex-direction:column; overflow:hidden; position:relative;}
+.topbar{display:flex;align-items:center;gap:10px;padding:1rem;border-bottom:1px solid var(--border);background:var(--bg2);z-index:1001;position:relative; flex-shrink:0;}
+.tlogo{width:32px;height:32px;background:var(--red);border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:13px}
+.ttitle{font-size:16px;font-weight:600;flex:1}
+.tsub{font-size:11px;color:var(--green)}
+.tbtn{padding:5px 10px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.tbtn:hover{color:var(--text)}
+.auto-bar{display:flex;align-items:center;gap:8px;padding:8px 1rem;background:var(--bg2);border-bottom:1px solid var(--border); justify-content:space-between; z-index:1001;position:relative; flex-shrink:0;}
+.fsel{background:var(--bg3);border:1px solid var(--border);border-radius:66px;color:var(--text);padding:4px 8px;font-size:12px;cursor:pointer;}
+.special-input{border-color:var(--orange); color:var(--orange); font-weight:700;}
+.special-input::placeholder{color: #a65c00; font-weight:normal;}
+
+/* MAP CONTAINER */
+#map{flex:1; width:100%; background:var(--bg3);z-index:1; min-height:40vh;}
+
+/* LLISTA SENSE GPS */
+.nogps-wrap{background:var(--bg2); border-top:2px solid var(--border); display:flex; flex-direction:column; max-height:35vh; flex-shrink:0; z-index:1001; position:relative;}
+.nogps-header{padding:8px 1rem; font-size:12px; font-weight:700; color:var(--orange); text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid var(--border); background:#2a1b0a;}
+.nogps-list{overflow-y:auto; padding:0; margin:0; list-style:none;}
+.nogps-item{display:flex; align-items:center; gap:12px; padding:12px 1rem; border-bottom:1px solid var(--border); transition:background 0.2s;}
+.nogps-item:hover{background:var(--bg3);}
+.nogps-badge{font-size:12px; font-weight:800; color:white; padding:4px 8px; border-radius:6px; flex-shrink:0; text-align:center; min-width:40px;}
+.nogps-info{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.nogps-title{font-size:14px; font-weight:600; color:var(--text);}
+.nogps-status{font-size:13px; font-weight:500;}
+.nogps-time{font-size:11px; color:var(--muted); text-align:right;}
+
+/* POPUP ESTIL D'APP */
+.leaflet-popup-content-wrapper{background:var(--bg2);color:var(--text);border-radius:8px;border:1px solid var(--border); min-width: 230px;}
+.leaflet-popup-tip{background:var(--bg2)}
+.pop-h1{font-size:16px; font-weight:700; margin-top:5px;}
+.pop-status{font-size:14px; font-weight:500; margin-top:6px; line-height: 1.3;}
+.pop-gps{font-size:11px; color:var(--muted); margin-top:8px; border-top: 1px solid var(--border); padding-top: 6px; margin-bottom:10px;}
+.btn-route{width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:6px; cursor:pointer; font-weight:600; transition:all 0.2s;}
+.btn-route:hover{background:var(--orange); color:#000; border-color:var(--orange);}
+
+.leaflet-marker-icon { transition: transform 1s ease-in-out !important; }
+.ghost-marker { opacity: 0.4 !important; filter: grayscale(50%); transition: all 0.3s ease;}
+.leaflet-control-layers { background: var(--bg2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-radius: 8px !important; }
+.leaflet-control-layers-list { padding: 5px; }
+.map-dark-mode .leaflet-tile-pane { filter: invert(30%) hue-rotate(180deg) brightness(120%) contrast(90%); }
+
+/* MODAL DEL RECORREGUT */
+#trainModal { display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:1.5rem; backdrop-filter: blur(4px); }
+.modal-box { background:var(--bg2); width:100%; max-width:400px; border-radius:12px; border:1px solid var(--border); display:flex; flex-direction:column; max-height:85vh; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.modal-header { padding:15px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--bg3); border-radius:12px 12px 0 0;}
+.modal-title { font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px;}
+.close-btn { background:transparent; border:none; color:var(--muted); font-size:24px; cursor:pointer; line-height:1;}
+.close-btn:hover { color:var(--red); }
+.modal-body { padding:20px; overflow-y:auto; flex:1; position:relative; }
+
+/* TIMELINE VERTICAL */
+.timeline { list-style:none; padding:0; margin:0; position:relative; }
+.timeline::before { content:''; position:absolute; left:11px; top:10px; bottom:10px; width:3px; background:var(--border); border-radius:3px; }
+.tl-item { position:relative; padding-left:35px; margin-bottom:22px; font-size:14px; min-height:20px; display:flex; align-items:center;}
+.tl-dot { position:absolute; left:7px; top:50%; transform:translateY(-50%); width:11px; height:11px; border-radius:50%; background:var(--bg2); border:2px solid var(--border); z-index:2; transition:all 0.3s;}
+.tl-text { color:var(--muted); font-weight:400; transition:all 0.3s;}
+
+.tl-item.passed .tl-dot { background:#666; border-color:#666; }
+.tl-item.passed .tl-text { color:var(--text); font-weight:800; } 
+.tl-item.current .tl-dot { background:var(--orange); border-color:var(--orange); }
+.tl-item.current .tl-text { color:var(--orange); font-weight:800; font-size:15px; }
+
+/* TREN EN TEMPS REAL DINS DE LA LÍNIA */
+.train-tracker {
+    position: absolute;
+    left: 1px;
+    width: 22px; height: 22px;
+    background: var(--red);
+    color: white;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    z-index: 10;
+    border: 2px solid white;
+    box-shadow: 0 0 10px rgba(0,0,0,0.5);
+}
+.train-tracker.stopped { top: 50%; transform: translateY(-50%); }
+.train-tracker.moving {
+    top: -20px; 
+    background: var(--orange);
+    animation: moveDown 1s infinite alternate ease-in-out;
+}
+@keyframes moveDown {
+    0% { transform: translateY(-5px); }
+    100% { transform: translateY(12px); }
+}
+</style>
+</head>
+<body>
+<main id="setup">
+  <div class="sc">
+    <div class="sl">R</div>
+    <div class="st">Radar GPS de Rodalies</div>
+    <div class="ss">Iniciant sistema segur...</div>
+    <input class="si" id="apiKeyInput" type="password" style="display:none;"/>
+    <button class="sb" id="connectBtn" style="display:none;">Connectar</button>
+  </div>
+</main>
+
+<div id="app">
+  <header class="topbar">
+    <div class="tlogo">R</div>
+    <div style="flex:1">
+        <div class="ttitle">Panell Visual d'Estacions</div>
+        <div class="tsub" id="apiStatus">Connectant...</div>
+    </div>
+    <button class="tbtn" id="refreshBtn" aria-label="Actualitzar">↻</button>
+  </header>
+
+  <div class="auto-bar">
+    <div style="display:flex; gap:8px; align-items:center;">
+        <select class="fsel" id="lineFilter"><option value="">Totes les línies...</option></select>
+        <input type="text" id="specialTrain" class="fsel special-input" placeholder="🎯 Tren Únic (#ID)" title="Escriu el número del tren per seguir-lo en exclusiva" style="width:130px;" autocomplete="off">
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:12px;color:var(--muted)">Auto:</span>
+        <select class="fsel" id="autoSelect">
+          <option value="0">No</option>
+          <option value="15">15s</option>
+          <option value="30" selected>30s</option>
+          <option value="60">1min</option>
+        </select>
+    </div>
+  </div>
+
+  <div id="map" class="map-dark-mode"></div>
+
+  <div class="nogps-wrap" id="noGpsContainer" style="display:none;">
+      <div class="nogps-header">⚠️ Trens en circulació (Sense coordenades GPS)</div>
+      <ul class="nogps-list" id="noGpsList"></ul>
+  </div>
+
+  <div id="trainModal">
+      <div class="modal-box">
+          <div class="modal-header">
+              <div class="modal-title" id="modalTitle">Detall del viatge</div>
+              <button class="close-btn" onclick="closeModal()">×</button>
+          </div>
+          <div class="modal-body">
+              <ul class="timeline" id="modalTimeline"></ul>
+          </div>
+      </div>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// =========================================================================
+// ⚠️ ATENCIÓ: ENGANXA LA TEVA API KEY AQUÍ DINS DE LES COMETES ⚠️
+// =========================================================================
+let API_KEY = "etf_f4fe7243b088cd94df01742844d0f0d2bbb95d15112ef52457537cb11b4746f1"; 
+// Exemple: let API_KEY = "etf_1234567890abcdef";
+// =========================================================================
+
+const BASE_URL = "https://rodalies.aramosa-78-11.workers.dev";
+let autoTimer = null;
+let map = null;
+let markerLayer = null;
+let stationLayer = null; 
+let lineLayer = null;
+let isFirstLoad = true;
+
+let radarMemory = new Map();
+let activeMarkers = {}; 
+
+let activeModalTrainId = null;
+let activeModalLineStr = null;
+
+const LC = {R1:"#1976d2", R2:"#6a1b9a", R2N:"#7b1fa2", R2S:"#4a148c", R3:"#2e7d32", R4:"#e65100", R7:"#558b2f", R8:"#4e342e", R10:"#00838f", R11:"#1565c0", R12:"#ad1457", R13:"#00695c", R14:"#bf360c", R15:"#37474f", R16:"#283593", R17:"#4527a0", MD:"#FF5722"};
+
+const STATION_DB = [
+    {id:"79400", name:"L'Hospitalet de Llobregat", lat:41.3615, lon:2.1001},
+    {id:"71801", name:"Barcelona-Sants", lat:41.3792, lon:2.1404},
+    {id:"79404", name:"Barcelona-Plaça Catalunya", lat:41.3865, lon:2.1700},
+    {id:"79405", name:"Barcelona-Arc de Triomf", lat:41.3916, lon:2.1815},
+    {id:"71800", name:"Barcelona-El Clot-Aragó", lat:41.4085, lon:2.1868},
+    {id:"78100", name:"Badalona", lat:41.4426, lon:2.2476},
+    {id:"78101", name:"Montgat", lat:41.4646, lon:2.2798},
+    {id:"78103", name:"El Masnou", lat:41.4782, lon:2.3129},
+    {id:"78105", name:"Premià de Mar", lat:41.4912, lon:2.3615},
+    {id:"78106", name:"Vilassar de Mar", lat:41.5033, lon:2.3929},
+    {id:"78600", name:"Mataró", lat:41.5312, lon:2.4382},
+    {id:"78800", name:"Arenys de Mar", lat:41.5791, lon:2.5544},
+    {id:"78802", name:"Canet de Mar", lat:41.5883, lon:2.5802},
+    {id:"78804", name:"Calella", lat:41.6116, lon:2.6582},
+    {id:"78805", name:"Pineda de Mar", lat:41.6231, lon:2.6908},
+    {id:"78806", name:"Malgrat de Mar", lat:41.6433, lon:2.7410},
+    {id:"78807", name:"Blanes", lat:41.6841, lon:2.7794},
+    {id:"71716", name:"Maçanet-Massanes", lat:41.7722, lon:2.6736},
+    {id:"71600", name:"Sant Vicenç de Calders", lat:41.1873, lon:1.5222},
+    {id:"79308", name:"Calafell", lat:41.1895, lon:1.5721},
+    {id:"79306", name:"Cunit", lat:41.1963, lon:1.6346},
+    {id:"79305", name:"Cubelles", lat:41.2016, lon:1.6702},
+    {id:"79300", name:"Vilanova i la Geltrú", lat:41.2201, lon:1.7313},
+    {id:"79202", name:"Sitges", lat:41.2415, lon:1.8080},
+    {id:"79200", name:"Castelldefels", lat:41.2801, lon:1.9791},
+    {id:"79100", name:"Gavà", lat:41.3051, lon:2.0033},
+    {id:"79101", name:"Viladecans", lat:41.3129, lon:2.0309},
+    {id:"79000", name:"El Prat de Llobregat", lat:41.3323, lon:2.0911},
+    {id:"71708", name:"Bellvitge", lat:41.3533, lon:2.1158},
+    {id:"71802", name:"Barcelona-Passeig de Gràcia", lat:41.3923, lon:2.1645},
+    {id:"71803", name:"Barcelona-Estació de França", lat:41.3839, lon:2.1863},
+    {id:"79009", name:"Aeroport", lat:41.3032, lon:2.0720},
+    {id:"71700", name:"Barcelona-Sant Andreu Comtal", lat:41.4361, lon:2.1917},
+    {id:"79005", name:"Montcada i Reixac", lat:41.4862, lon:2.1866},
+    {id:"71702", name:"La Llagosta", lat:41.5126, lon:2.1932},
+    {id:"71705", name:"Mollet-Sant Fost", lat:41.5361, lon:2.2155},
+    {id:"71706", name:"Montmeló", lat:41.5458, lon:2.2461},
+    {id:"71707", name:"Granollers Centre", lat:41.6006, lon:2.2891},
+    {id:"71710", name:"Cardedeu", lat:41.6358, lon:2.3551},
+    {id:"71711", name:"Llinars del Vallès", lat:41.6373, lon:2.3969},
+    {id:"71713", name:"Sant Celoni", lat:41.6853, lon:2.4981},
+    {id:"79406", name:"Barcelona-Sagrera Meridiana", lat:41.4225, lon:2.1888},
+    {id:"79411", name:"Barcelona-Sant Andreu Arenal", lat:41.4300, lon:2.1824},
+    {id:"79007", name:"Barcelona-Torre Baró", lat:41.4593, lon:2.1764},
+    {id:"79006", name:"Montcada Bifurcació", lat:41.4746, lon:2.1863},
+    {id:"79010", name:"Montcada i Reixac - Ripollet", lat:41.4930, lon:2.1830},
+    {id:"72400", name:"Mollet-Santa Rosa", lat:41.5410, lon:2.2100},
+    {id:"72401", name:"Parets del Vallès", lat:41.5694, lon:2.2351},
+    {id:"72402", name:"Granollers-Canovelles", lat:41.6111, lon:2.2818},
+    {id:"72406", name:"La Garriga", lat:41.6822, lon:2.2863},
+    {id:"72403", name:"Centelles", lat:41.7958, lon:2.2215},
+    {id:"72503", name:"Vic", lat:41.9313, lon:2.2497},
+    {id:"72506", name:"Torelló", lat:42.0461, lon:2.2642},
+    {id:"72600", name:"Ripoll", lat:42.2023, lon:2.1953},
+    {id:"72606", name:"Puigcerdà", lat:42.4320, lon:1.9270},
+    {id:"71601", name:"El Vendrell", lat:41.2205, lon:1.5350},
+    {id:"71602", name:"L'Arboç", lat:41.2660, lon:1.6030},
+    {id:"79605", name:"Vilafranca del Penedès", lat:41.3448, lon:1.7032},
+    {id:"79602", name:"Sant Sadurní d'Anoia", lat:41.4285, lon:1.7891},
+    {id:"79601", name:"Gelida", lat:41.4420, lon:1.8650},
+    {id:"79600", name:"Martorell Central", lat:41.4746, lon:1.9216},
+    {id:"79413", name:"Castellbisbal", lat:41.4646, lon:1.9723},
+    {id:"79412", name:"El Papiol", lat:41.4360, lon:2.0070},
+    {id:"79410", name:"Molins de Rei", lat:41.4093, lon:2.0151},
+    {id:"79409", name:"Sant Feliu de Llobregat", lat:41.3813, lon:2.0435},
+    {id:"79408", name:"Sant Joan Despí", lat:41.3675, lon:2.0543},
+    {id:"79407", name:"Cornellà", lat:41.3552, lon:2.0708},
+    {id:"79004", name:"Montcada i Reixac - Manresa", lat:41.4880, lon:2.1840},
+    {id:"79003", name:"Montcada i Reixac - Santa Maria", lat:41.4940, lon:2.1550},
+    {id:"72200", name:"Cerdanyola del Vallès", lat:41.4927, lon:2.1458},
+    {id:"72202", name:"Barberà del Vallès", lat:41.5158, lon:2.1246},
+    {id:"72203", name:"Sabadell Sud", lat:41.5283, lon:2.1068},
+    {id:"72204", name:"Sabadell Centre", lat:41.5451, lon:2.1102},
+    {id:"72205", name:"Sabadell Nord", lat:41.5606, lon:2.0911},
+    {id:"72208", name:"Terrassa Est", lat:41.5693, lon:2.0396},
+    {id:"72209", name:"Terrassa Estació del Nord", lat:41.5681, lon:2.0195},
+    {id:"72212", name:"Viladecavalls", lat:41.5580, lon:1.9560},
+    {id:"72300", name:"Manresa", lat:41.7208, lon:1.8339}
+];
+
+let globalStationDictionary = {};
+STATION_DB.forEach(s => globalStationDictionary[s.id] = s.name);
+
+const LINES_ROUTE_DB = [
+    { line: "R1", path: ["79400","71801","79404","79405","71800","78100","78101","78103","78105","78106","78600","78800","78802","78804","78805","78806","78807","71716"] },
+    { line: "R2N", path: ["79009","79000","71801","71802","71800","71700","79005","71702","71705","71706","71707","71710","71711","71713","71716"] },
+    { line: "R2", path: ["71600","79308","79306","79305","79300","79202","79200","79100","79101","79000","71708","71801","71802","71800","71803"] },
+    { line: "R2S", path: ["71600","79308","79306","79305","79300","79202","79200","79100","79101","79000","71708","71801","71802","71800","71803"] },
+    { line: "R3", path: ["79400","71801","79404","79405","79406","79411","79007","79006","79010","72400","72401","72402","72406","72403","72503","72506","72600","72606"] },
+    { line: "R4", path: ["71600","71601","71602","79605","79602","79601","79600","79413","79412","79410","79409","79408","79407","79400","71801","79404","79405","79406","79411","79007","79006","79004","79003","72200","72202","72203","72204","72205","72208","72209","72212","72300"] }
+];
+
+function init() {
+  document.getElementById("refreshBtn").onclick = loadTrains;
+  document.getElementById("autoSelect").onchange = setAuto;
+  
+  document.getElementById("lineFilter").onchange = function() {
+      isFirstLoad = true;
+      document.getElementById("specialTrain").value = ""; 
+      renderTrainsMap();
+  }; 
+  
+  document.getElementById("specialTrain").addEventListener("input", function() {
+      if(this.value.trim() !== "") {
+          document.getElementById("lineFilter").value = ""; 
+      }
+      renderTrainsMap();
+  });
+
+  // MÀGIA PER SALTAR-SE LA PANTALLA D'INICI
+  if (API_KEY !== "POSA_LA_TEVA_API_KEY_AQUI" && API_KEY !== "") {
+      document.getElementById("setup").style.display = "none";
+      document.getElementById("app").style.display = "flex";
+      initMap(); 
+      setAuto();
+      loadTrains();
+  } else {
+      // Si la clau no està posada a dalt, mostrem la pantalla per defecte
+      document.getElementById("connectBtn").onclick = function() {
+          API_KEY = document.getElementById("apiKeyInput").value.trim();
+          if(!API_KEY) return alert("Introdueix la teva API Key");
+          localStorage.setItem("rodalies_apikey", API_KEY);
+          document.getElementById("setup").style.display = "none";
+          document.getElementById("app").style.display = "flex"; 
+          initMap(); setAuto(); loadTrains();
+      };
+      
+      const savedKey = localStorage.getItem("rodalies_apikey");
+      if(savedKey) {
+          document.getElementById("apiKeyInput").value = savedKey;
+          // Clic automàtic si ja està guardada
+          document.getElementById("connectBtn").click();
+      } else {
+          document.getElementById("apiKeyInput").style.display = "block";
+          document.getElementById("connectBtn").style.display = "block";
+          document.querySelector(".ss").innerText = "Introdueix la teva API Key";
+      }
+  }
+}
+
+function setAuto() {
+  clearInterval(autoTimer);
+  const s = parseInt(document.getElementById("autoSelect").value, 10);
+  if (s > 0) {
+    autoTimer = setInterval(loadTrains, s * 1000);
+  }
+}
+
+function initMap() {
+    if (map) return;
+    map = L.map('map', {zoomControl: false}).setView([41.40, 2.17], 11);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const googleTransit = L.tileLayer('https://mt1.google.com/vt/lyrs=m,transit&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google Maps' });
+    const googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google Maps' });
+
+    googleTransit.addTo(map); 
+
+    lineLayer = L.layerGroup().addTo(map); 
+    stationLayer = L.layerGroup().addTo(map); 
+    markerLayer = L.layerGroup().addTo(map); 
+
+    const LINES_DRAW = [
+        { line: "R1", color: LC["R1"], path: [{lat:41.3615, lon:2.1001},{lat:41.3792, lon:2.1404},{lat:41.3865, lon:2.1700},{lat:41.3916, lon:2.1815},{lat:41.4085, lon:2.1868},{lat:41.4246, lon:2.2230},{lat:41.4426, lon:2.2476},{lat:41.4646, lon:2.2798},{lat:41.4782, lon:2.3129},{lat:41.4912, lon:2.3615},{lat:41.5033, lon:2.3929},{lat:41.5312, lon:2.4382},{lat:41.5791, lon:2.5544},{lat:41.5883, lon:2.5802},{lat:41.6116, lon:2.6582},{lat:41.6231, lon:2.6908},{lat:41.6433, lon:2.7410},{lat:41.6841, lon:2.7794},{lat:41.7722, lon:2.6736}] },
+        { line: "R2N/S", color: LC["R2N"], path: [{lat:41.1873, lon:1.5222},{lat:41.1895, lon:1.5721},{lat:41.1963, lon:1.6346},{lat:41.2016, lon:1.6702},{lat:41.2201, lon:1.7313},{lat:41.2415, lon:1.8080},{lat: 41.2400, lon: 1.8500},{lat: 41.2536, lon: 1.9015},{lat: 41.2662, lon: 1.9567},{lat:41.2801, lon:1.9791},{lat:41.3051, lon:2.0033},{lat:41.3129, lon:2.0309},{lat:41.3323, lon:2.0911},{lat:41.3533, lon:2.1158},{lat:41.3792, lon:2.1404},{lat:41.3923, lon:2.1645},{lat:41.4085, lon:2.1868},{lat:41.4361, lon:2.1917},{lat:41.4862, lon:2.1866},{lat: 41.5000, lon: 2.1900},{lat:41.5126, lon:2.1932},{lat:41.5361, lon:2.2155},{lat:41.5458, lon:2.2461},{lat:41.6006, lon:2.2891},{lat:41.6358, lon:2.3551},{lat:41.6373, lon:2.3969},{lat:41.6853, lon:2.4981},{lat:41.7722, lon:2.6736}] },
+        { line: "R3", color: LC["R3"], path: [{lat:41.3615, lon:2.1001},{lat:41.3792, lon:2.1404},{lat:41.3865, lon:2.1700},{lat:41.3916, lon:2.1815},{lat:41.4225, lon:2.1888},{lat:41.4300, lon:2.1824},{lat:41.4593, lon:2.1764},{lat:41.4746, lon:2.1863},{lat:41.4930, lon:2.1830},{lat:41.5410, lon:2.2100},{lat:41.5694, lon:2.2351},{lat:41.6111, lon:2.2818},{lat:41.6822, lon:2.2863},{lat:41.7958, lon:2.2215},{lat:41.9313, lon:2.2497},{lat:42.0461, lon:2.2642},{lat:42.2023, lon:2.1953},{lat:42.4320, lon:1.9270}] },
+        { line: "R4", color: LC["R4"], path: [{lat:41.1873, lon:1.5222},{lat:41.2205, lon:1.5350},{lat:41.2660, lon:1.6030},{lat:41.3448, lon:1.7032},{lat: 41.3750, lon: 1.7200},{lat:41.4285, lon:1.7891},{lat:41.4420, lon:1.8650},{lat:41.4746, lon:1.9216},{lat:41.4646, lon:1.9723},{lat: 41.4480, lon: 1.9950},{lat:41.4360, lon:2.0070},{lat:41.4093, lon:2.0151},{lat:41.3813, lon:2.0435},{lat:41.3675, lon:2.0543},{lat:41.3552, lon:2.0708},{lat:41.3615, lon:2.1001},{lat:41.3792, lon:2.1404},{lat:41.3865, lon:2.1700},{lat:41.3916, lon:2.1815},{lat:41.4225, lon:2.1888},{lat:41.4300, lon:2.1824},{lat:41.4593, lon:2.1764},{lat:41.4746, lon:2.1863},{lat:41.4880, lon:2.1840},{lat:41.4940, lon:2.1550},{lat:41.4927, lon:2.1458},{lat:41.5158, lon:2.1246},{lat:41.5283, lon:2.1068},{lat:41.5451, lon:2.1102},{lat:41.5606, lon:2.0911},{lat:41.5693, lon:2.0396},{lat:41.5681, lon:2.0195},{lat:41.5580, lon:1.9560},{lat:41.7208, lon:1.8339}] }
+    ];
+
+    LINES_DRAW.forEach(lineData => {
+        const polyline = L.polyline(lineData.path, {
+            color: lineData.color, weight: 8, opacity: 0.8, lineJoin: 'round', lineCap: 'round'
+        });
+        lineLayer.addLayer(polyline);
+    });
+
+    STATION_DB.forEach(s => {
+        const circle = L.circleMarker([s.lat, s.lon], {
+            radius: 6, fillColor: "var(--red)", color: "#fff", weight: 2, opacity: 1, fillOpacity: 1
+        });
+        circle.bindTooltip(s.name, {direction: "top", offset: L.point(0, -5), opacity: 0.9});
+        stationLayer.addLayer(circle);
+    });
+
+    const baseMaps = { "Google Maps (Vies)": googleTransit, "Satèl·lit Real": googleSat };
+    const overlayMaps = { "Línies Super-Resaltades": lineLayer, "Estacions Bold": stationLayer, "Trens GPS": markerLayer };
+    L.control.layers(baseMaps, overlayMaps, {position: 'bottomleft'}).addTo(map);
+    
+    const themeBtn = L.control({position: 'topright'});
+    themeBtn.onAdd = function () {
+        const div = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+        div.innerHTML = '<button style="background:var(--bg2); color:var(--text); border:none; padding:5px 10px; cursor:pointer; font-weight:bold; border-radius:4px;">Alternar Fosc/Clar</button>';
+        div.onclick = function(){ document.getElementById('map').classList.toggle('map-dark-mode'); };
+        return div;
+    };
+    themeBtn.addTo(map);
+}
+
+async function loadTrains() {
+  try {
+    const url = new URL(BASE_URL + "/api/trains");
+    url.searchParams.set("limit", "500");
+    url.searchParams.set("_t", Date.now()); 
+
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { 'X-API-Key': API_KEY, 'Accept': 'application/json' }
+    });
+
+    const limits = res.headers.get('X-RateLimit-Remaining');
+    if(limits) document.getElementById("apiStatus").textContent = "Peticions restants: " + limits;
+
+    if(!res.ok) throw new Error("Error HTTP: " + res.status);
+    const data = await res.json();
+    
+    let rawTrains = data.entries || data.data || data.trains || (Array.isArray(data) ? data : []);
+    const now = Date.now();
+
+    for (let i = 0; i < rawTrains.length; i++) {
+      const t = rawTrains[i];
+      let coreTrip = t.tripId ? t.tripId.replace(/^\d+/, '') : "";
+      let dNum = t.trainNumber || t.id || "";
+      if (!dNum && coreTrip) {
+          const m = coreTrip.match(/\d{4,6}/);
+          dNum = m ? m[0] : coreTrip;
+      }
+      let finalId = dNum || coreTrip || t.id;
+      
+      if (finalId) {
+        t._cleanTrainNumber = finalId;
+        const existing = radarMemory.get(finalId);
+        if (existing) {
+            if (existing.latitude !== t.latitude || existing.longitude !== t.longitude || existing.timestamp !== t.timestamp || existing.status !== t.status) {
+                t._lastSeenByApp = now; 
+            } else {
+                t._lastSeenByApp = existing._lastSeenByApp; 
+            }
+        } else {
+            t._lastSeenByApp = now; 
+        }
+        radarMemory.set(finalId, t);
+      }
+    }
+
+    const DEAD_TIME_MS = 15 * 60 * 1000; 
+    for (let [id, t] of radarMemory.entries()) {
+        if (now - t._lastSeenByApp > DEAD_TIME_MS) {
+            radarMemory.delete(id);
+        }
+    }
+
+    const allMemoryTrains = Array.from(radarMemory.values());
+    const lines = [...new Set(allMemoryTrains.map(function(t) { return t.lineId || t.line || t.linia; }).filter(Boolean))].sort();
+    
+    const sel = document.getElementById("lineFilter");
+    const cur = sel.value;
+    let opts = '<option value="">Totes les línies (' + allMemoryTrains.length + ' trens actius)</option>';
+    for(let i=0; i<lines.length; i++) {
+        opts += '<option value="' + lines[i] + '"' + (lines[i] === cur ? ' selected' : '') + '>' + lines[i] + '</option>';
+    }
+    sel.innerHTML = opts;
+      
+    renderTrainsMap(); 
+  } catch(e) {
+    document.getElementById("apiStatus").textContent = "Error de connexió";
+  }
+}
+
+window.openTrainRoute = function(tNum, lineStr) {
+    activeModalTrainId = tNum;
+    activeModalLineStr = lineStr;
+    
+    const modal = document.getElementById("trainModal");
+    const title = document.getElementById("modalTitle");
+    let color = LC[lineStr] || "var(--orange)";
+    
+    title.innerHTML = `<div style="background:${color}; padding:2px 6px; border-radius:4px; color:white; font-size:12px;">${lineStr}</div> Tren #${tNum}`;
+    
+    updateModalTimeline(); 
+    modal.style.display = "flex";
+};
+
+window.closeModal = function() {
+    activeModalTrainId = null;
+    document.getElementById("trainModal").style.display = "none";
+};
+
+window.updateModalTimeline = function() {
+    if (!activeModalTrainId) return;
+    
+    const t = radarMemory.get(activeModalTrainId);
+    const timeline = document.getElementById("modalTimeline");
+    
+    if (!t) {
+        timeline.innerHTML = "<div style='color:var(--muted); text-align:center; padding:20px;'>S'ha perdut la connexió amb el tren.</div>";
+        return;
+    }
+    
+    let lineMatch = LINES_ROUTE_DB.find(l => activeModalLineStr.includes(l.line) || l.line.includes(activeModalLineStr));
+    
+    if (!lineMatch) {
+        timeline.innerHTML = "<div style='color:var(--muted); text-align:center; padding:20px;'>Itinerari no disponible per aquesta línia.</div>";
+        return;
+    }
+
+    let currentStopId = t.stopId ? t.stopId.split('_')[0] : null;
+    let stopIndex = lineMatch.path.findIndex(id => id === currentStopId);
+    let isMoving = (t.status === "moving" || t.status === "in_transit");
+    
+    let html = "";
+    lineMatch.path.forEach((stationId, index) => {
+        let sName = globalStationDictionary[stationId] || ("Estació " + stationId);
+        
+        let classes = "future";
+        let trainIcon = "";
+        
+        if (stopIndex !== -1) {
+            if (index < stopIndex) {
+                classes = "passed";
+            } 
+            else if (index === stopIndex) {
+                classes = "current";
+                if (isMoving) {
+                    trainIcon = `<div class="train-tracker moving">🚆</div>`;
+                } else {
+                    trainIcon = `<div class="train-tracker stopped">🚆</div>`;
+                }
+            }
+        }
+
+        html += `
+            <li class="tl-item ${classes}">
+                <div class="tl-dot"></div>
+                <div class="tl-text">${sName}</div>
+                ${trainIcon}
+            </li>
+        `;
+    });
+
+    timeline.innerHTML = html;
+};
+
+function renderTrainsMap() {
+    if (!markerLayer) return;
+
+    const lf = document.getElementById("lineFilter").value;
+    const specialTrainId = document.getElementById("specialTrain").value.trim();
+    const allMemoryTrains = Array.from(radarMemory.values());
+    
+    let filtered = allMemoryTrains;
+    if (specialTrainId !== "") {
+        filtered = allMemoryTrains.filter(t => t._cleanTrainNumber === specialTrainId);
+    } else if (lf !== "") {
+        filtered = allMemoryTrains.filter(t => (t.lineId || t.line || t.linia) === lf);
+    }
+
+    const trainsWithGps = filtered.filter(t => t.latitude && t.longitude);
+    const trainsWithoutGps = filtered.filter(t => !t.latitude || !t.longitude);
+
+    if (specialTrainId !== "") {
+        document.getElementById("apiStatus").innerHTML = `<span style="color:var(--orange)">Mode Seguiment Activat</span>`;
+    } else {
+        document.getElementById("apiStatus").textContent = filtered.length + " trens (" + trainsWithGps.length + " al mapa)";
+    }
+
+    const bounds = []; 
+    const now = Date.now();
+    const currentIdsInView = new Set(); 
+
+    for (let i = 0; i < trainsWithGps.length; i++) {
+        const t = trainsWithGps[i];
+        const line = t.lineId || t.line || "?";
+        const color = LC[line] || "#555";
+        const tNum = t._cleanTrainNumber || "?";
+        
+        currentIdsInView.add(tNum);
+
+        const isGhost = (now - t._lastSeenByApp) > (2 * 60 * 1000);
+        const ghostClass = isGhost ? " ghost-marker" : "";
+
+        let stopName = "";
+        let cleanStopId = "";
+        if (t.stopId) {
+            cleanStopId = t.stopId.split('_')[0]; 
+            stopName = globalStationDictionary[t.stopId] || globalStationDictionary[cleanStopId] || ("ID: " + cleanStopId);
+        }
+
+        let estadoText = "";
+        let estadoColor = "";
+
+        if (isGhost) {
+            estadoText = "⚠️ Senyal perdut";
+            estadoColor = "var(--orange)";
+        } else if (t.status === "stopped" || t.status === "arriving") {
+            estadoText = "🛑 Aturat a <b>" + (stopName || "desconegut") + "</b>";
+            estadoColor = "var(--red)";
+        } else {
+            estadoText = "🟢 En moviment";
+            estadoColor = "var(--green)";
+        }
+        
+        let horaGPS = "--:--";
+        if (t.timestamp) {
+            const data = new Date(t.timestamp);
+            horaGPS = String(data.getHours()).padStart(2, '0') + ":" + String(data.getMinutes()).padStart(2, '0');
+        }
+
+        const customIcon = L.divIcon({
+            className: 'pop-badge' + ghostClass,
+            html: '<div style="background:' + color + '; padding:3px 7px; border-radius:5px; border:1px solid white; font-weight:800; font-size:11px; white-space:nowrap; color:white;">' + line + '</div>',
+            iconSize: null, 
+            iconAnchor: [20, 10] 
+        });
+
+        const popupHtml = `
+            <div class="pop-h1">Tren #${tNum}</div>
+            <div class="pop-status" style="color:${estadoColor}">${estadoText}</div>
+            <div class="pop-gps">📍 Últim senyal: ${horaGPS}</div>
+            <button class="btn-route" onclick="openTrainRoute('${tNum}', '${line}')">
+                👁️ Veure Recorregut
+            </button>
+        `;
+
+        if (activeMarkers[tNum]) {
+            const existingMarker = activeMarkers[tNum];
+            existingMarker.setLatLng([t.latitude, t.longitude]);
+            existingMarker.setIcon(customIcon);
+            
+            if (existingMarker.getPopup().isOpen()) {
+                existingMarker.getPopup().setContent(popupHtml);
+            } else {
+                existingMarker.bindPopup(popupHtml, {closeButton: false, offset: L.point(0, -10)});
+            }
+        } else {
+            const newMarker = L.marker([t.latitude, t.longitude], {icon: customIcon});
+            newMarker.bindPopup(popupHtml, {closeButton: false, offset: L.point(0, -10)});
+            markerLayer.addLayer(newMarker);
+            activeMarkers[tNum] = newMarker;
+        }
+        
+        if (!isGhost) {
+            bounds.push([t.latitude, t.longitude]);
+        }
+    }
+
+    for (const markerId in activeMarkers) {
+        if (!currentIdsInView.has(markerId)) {
+            markerLayer.removeLayer(activeMarkers[markerId]);
+            delete activeMarkers[markerId];
+        }
+    }
+
+    if (activeModalTrainId) {
+        updateModalTimeline();
+    }
+
+    if (specialTrainId !== "" && trainsWithGps.length === 1) {
+        map.setView([trainsWithGps[0].latitude, trainsWithGps[0].longitude], 15);
+    } else if (isFirstLoad && bounds.length > 0) {
+        if (bounds.length === 1) {
+            map.setView(bounds[0], 14);
+        } else {
+            map.fitBounds(bounds, {padding: [30, 30]}); 
+        }
+        isFirstLoad = false;
+    }
+
+    const listContainer = document.getElementById("noGpsContainer");
+    const ulObj = document.getElementById("noGpsList");
+    
+    if (trainsWithoutGps.length === 0) {
+        listContainer.style.display = "none";
+        ulObj.innerHTML = "";
+    } else {
+        listContainer.style.display = "flex";
+        let htmlList = "";
+        
+        for (let i = 0; i < trainsWithoutGps.length; i++) {
+            const t = trainsWithoutGps[i];
+            const line = t.lineId || t.line || "?";
+            const color = LC[line] || "#555";
+            const tNum = t._cleanTrainNumber || "?";
+
+            let stopName = "";
+            let cleanStopId = "";
+            if (t.stopId) {
+                cleanStopId = t.stopId.split('_')[0]; 
+                stopName = globalStationDictionary[t.stopId] || globalStationDictionary[cleanStopId] || ("ID: " + cleanStopId);
+            }
+
+            let estadoText = "";
+            let estadoColor = "";
+
+            if (t.status === "stopped" || t.status === "arriving") {
+                estadoText = "🛑 Aturat a " + (stopName || "desconegut");
+                estadoColor = "var(--red)";
+            } else {
+                estadoText = "🟢 En moviment";
+                estadoColor = "var(--green)";
+            }
+
+            let horaActualiz = "Dades API";
+            if (t._lastSeenByApp) {
+                const dataObj = new Date(t._lastSeenByApp);
+                horaActualiz = String(dataObj.getHours()).padStart(2, '0') + ":" + String(dataObj.getMinutes()).padStart(2, '0');
+            }
+
+            htmlList += `
+              <li class="nogps-item">
+                  <div class="nogps-badge" style="background:${color}">${line}</div>
+                  <div class="nogps-info">
+                      <div class="nogps-title">Tren #${tNum}</div>
+                      <div class="nogps-status" style="color:${estadoColor}">${estadoText}</div>
+                  </div>
+                  <div class="nogps-time">
+                      Actualitzat<br/><b>${horaActualiz}</b>
+                  </div>
+              </li>
+            `;
+        }
+        ulObj.innerHTML = htmlList;
+    }
+}
+
+window.addEventListener("load", init);
+</script>
+</body>
+</html>
